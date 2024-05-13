@@ -1,10 +1,12 @@
 const baseUrl = 'https://acme-staging-v02.api.letsencrypt.org';
 const ACTIONS = {
-    keyChange: 'keyChange',
-    newAccount: 'newAccount',
     newNonce: 'newNonce',
+    newAccount: 'newAccount',
     newOrder: 'newOrder',
+    newAuthz: 'newAuthz',
     revokeCert: 'revokeCert',
+    keyChange: 'keyChange',
+    meta: 'meta'
   }
 
 async function getDirectory() {
@@ -35,6 +37,7 @@ async function generateKeyPair() {
         true,
         ["sign", "verify"],
       );
+      console.log('keyPair', keyPair);
      return keyPair;
 }
 
@@ -50,13 +53,16 @@ async function getSignature(keyPair, protectedHeader, payload) {
     return encodedSignature;
 }
 
-function getProtectedHeader(url, nonce, publicJwk) {
+function getProtectedHeader(url, nonce, publicJwk, kid) {
     const headers = {
         alg: 'RS256',
         nonce,
-        url,
-        jwk: publicJwk,
+        url
     };
+    
+    if (kid) headers.kid = kid;
+    else if (publicJwk) headers.jwk = publicJwk;
+    
     return encodeJson(headers);
 }
 
@@ -76,9 +82,9 @@ const encodeJson = obj => {
     return urlSafe
 };
 
-async function signedRequest(url, payload, nonce, keyPair) {
+async function signedRequest(url, payload, nonce, keyPair, kid) {
     const publicJwk = await window.crypto.subtle.exportKey('jwk', keyPair.publicKey);
-    const protectedHeader = getProtectedHeader(url, nonce, publicJwk);
+    const protectedHeader = getProtectedHeader(url, nonce, publicJwk, kid);
     const encodedPayload = encodeJson(payload);
     const signature = await getSignature(keyPair, protectedHeader, encodedPayload);
     const jws = {
@@ -93,24 +99,34 @@ async function signedRequest(url, payload, nonce, keyPair) {
         },
         body: JSON.stringify(jws)
     });
-    return await response.json();
+    let location = response.headers.get('Location');
+    let result = await response.json();
+    if (location) result.location = location;
+    return result;
 }
 
-async function request(action, payload, keyPair) {
+async function request(action, payload, keyPair, kid) {
     const directory = await getDirectory();
     const actionUrl = directory[action];
     const nonceUrl = directory[ACTIONS.newNonce];
     const nonce = await getNonce(nonceUrl);
-    return  await signedRequest(actionUrl, payload, nonce, keyPair);
+    const result = await signedRequest(actionUrl, payload, nonce, keyPair, kid);
+    console.log('result', result);
+    if (result.status !== 'valid' && result.status !== 'pending') throw result.detail;
+    return result;
 }
 
-async function requestNewAccount(contacts, termsOfServiceAgreed) {
-    const keyPair = await generateKeyPair()
+async function requestNewAccount(contacts, termsOfServiceAgreed, keyPair) {
     const payload = {
         contact: contacts,
         termsOfServiceAgreed: termsOfServiceAgreed
     };
-    const result = await request('newAccount', payload, keyPair);
-    if (result.status !== 'valid') throw result.detail;
-    return result;
+    return await request('newAccount', payload, keyPair);
+}
+
+async function requestNewOrder(identifiers, keyPair, kid) {
+    const payload = {
+        identifiers: identifiers
+    };
+    return await request('newOrder', payload, keyPair, kid);
 }

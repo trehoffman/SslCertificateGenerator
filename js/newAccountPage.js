@@ -37,11 +37,13 @@ function newAccountPage(options) {
 
     me.save = async function() {
         try {
+            const keyPair = await generateKeyPair();
+
             let contacts = [];
             const email = document.querySelector('input[name="email"]').value;
             if (email.length > 0) contacts.push(`mailto:${email}`);
             const termsOfServiceAgreed = document.querySelector('input[name="termsOfServiceAgreed"]').checked;
-            const result = await requestNewAccount(contacts, termsOfServiceAgreed);
+            const result = await requestNewAccount(contacts, termsOfServiceAgreed, keyPair);
             console.log('result', result);
             document.querySelector('body').innerHTML += `<pre>` + JSON.stringify(result, null, 2) + `</pre>`;
         } catch (error) {
