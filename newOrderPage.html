@@ -448,11 +448,15 @@
                 </div>
 
                 <div class="field">
-                    <label class="field-label">Identifier Type</label>
+                    <label class="field-label">Challenge Type</label>
                     <div class="radio-group">
                         <div class="radio-option">
-                            <input type="radio" id="type-dns" name="identificationType" value="dns" checked />
-                            <label for="type-dns">DNS</label>
+                            <input type="radio" id="challenge-dns" name="challengeType" value="dns-01" checked />
+                            <label for="challenge-dns">DNS-01</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="challenge-http" name="challengeType" value="http-01" />
+                            <label for="challenge-http">HTTP-01</label>
                         </div>
                     </div>
                 </div>

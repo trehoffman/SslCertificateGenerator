@@ -60,9 +60,9 @@ function newOrderPage() {
     // --- Order steps ---
 
     me.steps = [
-        { id: 'account', label: 'Create Account'       },
-        { id: 'order',   label: 'Submit Order'         },
-        { id: 'authz',   label: 'Fetch DNS Challenges' },
+        { id: 'account', label: 'Create Account'         },
+        { id: 'order',   label: 'Submit Order'           },
+        { id: 'authz',   label: 'Fetch Auth Challenges'  },
     ];
 
     me.renderSteps = function() {
@@ -105,7 +105,7 @@ function newOrderPage() {
                                             .map(inp => inp.value.trim())
                                             .filter(v => v.length > 0);
             if (domains.length === 0) throw new Error('Please enter at least one domain name.');
-            const identificationType  = document.querySelector('input[name="identificationType"]:checked').value;
+            const challengeType = document.querySelector('input[name="challengeType"]:checked').value;
 
             // Step 1 — create account
             me.setStep('account', 'loading', 'Generating key pair and registering…');
@@ -116,36 +116,52 @@ function newOrderPage() {
             me.data.accountResult = accountResult;
             me.setStep('account', 'done', 'Account: ' + (accountResult.location || 'registered'));
 
-            // Step 2 — submit order
+            // Step 2 — submit order (identifier type is always 'dns' for domain names)
             me.setStep('order', 'loading', `Submitting order for ${domains.length} domain(s)…`);
-            const identifiers = domains.map(d => ({ type: identificationType, value: d }));
+            const identifiers = domains.map(d => ({ type: 'dns', value: d }));
             const orderResult = await requestNewOrder(identifiers, keyPair, accountResult.location);
             me.data.domains = domains;
             me.data.orderResult = orderResult;
             me.setStep('order', 'done', 'Order status: ' + orderResult.status);
 
-            // Step 3 — fetch authorizations and compute DNS TXT record values
-            me.setStep('authz', 'loading', 'Fetching authorization challenges…');
-            const dnsChallenges = [];
+            // Step 3 — fetch authorizations and compute challenge values for the selected type
+            me.setStep('authz', 'loading', `Fetching ${challengeType} challenges…`);
+            const challenges = [];
             for (const authUrl of orderResult.authorizations) {
-                const authz      = await requestAuthorization(authUrl, keyPair, accountResult.location);
-                const challenge  = authz.challenges.find(c => c.type === 'dns-01');
-                if (challenge) {
+                const authz     = await requestAuthorization(authUrl, keyPair, accountResult.location);
+                const challenge = authz.challenges.find(c => c.type === challengeType);
+                if (!challenge) throw new Error(
+                    `No ${challengeType} challenge found for ${authz.identifier.value}. ` +
+                    `Available: ${authz.challenges.map(c => c.type).join(', ')}`
+                );
+                const domain = authz.identifier.value;
+                if (challengeType === 'dns-01') {
                     const recordValue = await getDnsChallengeValue(challenge.token, keyPair.publicKey);
-                    dnsChallenges.push({
-                        domain:       authz.identifier.value,
-                        recordName:   '_acme-challenge.' + authz.identifier.value,
-                        recordValue:  recordValue,
-                        token:        challenge.token,
+                    challenges.push({
+                        type:         'dns-01',
+                        domain,
+                        recordName:   '_acme-challenge.' + domain,
+                        recordValue,
                         challengeUrl: challenge.url,
-                        authUrl:      authUrl,          // needed to poll validation status
+                        authUrl,
+                    });
+                } else if (challengeType === 'http-01') {
+                    const fileContent = await getHttpChallengeValue(challenge.token, keyPair.publicKey);
+                    challenges.push({
+                        type:         'http-01',
+                        domain,
+                        filePath:     '/.well-known/acme-challenge/' + challenge.token,
+                        fileUrl:      'http://' + domain + '/.well-known/acme-challenge/' + challenge.token,
+                        fileContent,
+                        challengeUrl: challenge.url,
+                        authUrl,
                     });
                 }
             }
-            me.data.dnsChallenges = dnsChallenges;
-            me.setStep('authz', 'done', `Computed ${dnsChallenges.length} DNS record(s)`);
+            me.data.challenges = challenges;
+            me.setStep('authz', 'done', `Computed ${challenges.length} ${challengeType} challenge(s)`);
 
-            me.showResult(orderResult, dnsChallenges);
+            me.showResult(orderResult, challenges);
         } catch (error) {
             console.error(error);
             me.steps.forEach(function(s) {
@@ -160,7 +176,7 @@ function newOrderPage() {
 
     // --- Result display ---
 
-    me.showResult = function(order, dnsChallenges) {
+    me.showResult = function(order, challenges) {
         const section = document.getElementById('result-section');
         const content = document.getElementById('result-content');
         // Reset finalize area in case of re-runs
@@ -174,35 +190,68 @@ function newOrderPage() {
 
         let html = `<div class="status-badge ${statusClass}">Order status: ${order.status}</div>`;
 
-        if (dnsChallenges.length > 0) {
-            html += `<p class="result-label">DNS TXT Records to Add</p>`;
-            dnsChallenges.forEach(function(ch, i) {
-                html += `
-                    <div class="dns-record">
-                        <div class="dns-record-header">
-                            <span class="dns-tag">TXT</span>
-                            <span class="dns-record-name">${ch.recordName}</span>
-                        </div>
-                        <div class="dns-value-row">
-                            <code class="dns-value" id="dns-val-${i}">${ch.recordValue}</code>
-                            <button class="copy-btn" id="copy-btn-${i}" onclick="
-                                navigator.clipboard.writeText(document.getElementById('dns-val-${i}').textContent).then(function() {
-                                    var btn = document.getElementById('copy-btn-${i}');
-                                    btn.textContent = 'Copied!';
-                                    btn.classList.add('copied');
-                                    setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
-                                });
-                            ">Copy</button>
-                        </div>
-                    </div>`;
-            });
+        if (challenges.length > 0) {
+            const type = challenges[0].type;
 
-            html += `
-                <div class="info-box">
-                    <strong>Before Finalizing</strong>
-                    Add the TXT record(s) above to your DNS provider and wait for propagation,
-                    then click <em>Finalize Order</em> to submit the CSR and download your certificate.
-                </div>`;
+            if (type === 'dns-01') {
+                html += `<p class="result-label">DNS TXT Records to Add</p>`;
+                challenges.forEach(function(ch, i) {
+                    html += `
+                        <div class="dns-record">
+                            <div class="dns-record-header">
+                                <span class="dns-tag">TXT</span>
+                                <span class="dns-record-name">${ch.recordName}</span>
+                            </div>
+                            <div class="dns-value-row">
+                                <code class="dns-value" id="dns-val-${i}">${ch.recordValue}</code>
+                                <button class="copy-btn" id="copy-btn-${i}" onclick="
+                                    navigator.clipboard.writeText(document.getElementById('dns-val-${i}').textContent).then(function() {
+                                        var btn = document.getElementById('copy-btn-${i}');
+                                        btn.textContent = 'Copied!';
+                                        btn.classList.add('copied');
+                                        setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+                                    });
+                                ">Copy</button>
+                            </div>
+                        </div>`;
+                });
+                html += `
+                    <div class="info-box">
+                        <strong>Before Finalizing</strong>
+                        Add the TXT record(s) above to your DNS provider and wait for propagation,
+                        then click <em>Finalize Order</em>.
+                    </div>`;
+
+            } else if (type === 'http-01') {
+                html += `<p class="result-label">HTTP Challenge Files to Serve</p>`;
+                challenges.forEach(function(ch, i) {
+                    html += `
+                        <div class="dns-record">
+                            <div class="dns-record-header">
+                                <span class="dns-tag">GET</span>
+                                <span class="dns-record-name">${ch.fileUrl}</span>
+                            </div>
+                            <div class="dns-value-row">
+                                <code class="dns-value" id="dns-val-${i}">${ch.fileContent}</code>
+                                <button class="copy-btn" id="copy-btn-${i}" onclick="
+                                    navigator.clipboard.writeText(document.getElementById('dns-val-${i}').textContent).then(function() {
+                                        var btn = document.getElementById('copy-btn-${i}');
+                                        btn.textContent = 'Copied!';
+                                        btn.classList.add('copied');
+                                        setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+                                    });
+                                ">Copy</button>
+                            </div>
+                        </div>`;
+                });
+                html += `
+                    <div class="info-box">
+                        <strong>Before Finalizing</strong>
+                        For each domain, create the file at the path shown and serve it over plain HTTP
+                        with the exact content displayed (Content-Type: text/plain).
+                        Then click <em>Finalize Order</em>.
+                    </div>`;
+            }
         }
 
         html += `
@@ -238,7 +287,7 @@ function newOrderPage() {
     // --- Finalize flow ---
 
     me.finalizeSteps = [
-        { id: 'challenge', label: 'Respond to DNS challenge(s)'        },
+        { id: 'challenge', label: 'Respond to challenge(s)'            },
         { id: 'authz-poll',label: 'Wait for domain validation'         },
         { id: 'csr',       label: 'Generate certificate key pair & CSR'},
         { id: 'fin-req',   label: 'Submit finalize request'            },
@@ -286,18 +335,21 @@ function newOrderPage() {
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
         try {
-            const dnsChallenges = me.data.dnsChallenges;
+            const challenges   = me.data.challenges;
+            const challengeType = challenges[0]?.type ?? 'unknown';
+            const verifyingMsg = challengeType === 'http-01' ? 'Waiting for HTTP verification…'
+                                                             : 'Waiting for DNS verification…';
 
             // Step 1 — POST {} to each challenge URL to signal readiness (RFC 8555 §7.5.1)
-            me.setFinalizeStep('challenge', 'loading', `Responding to ${dnsChallenges.length} challenge(s)…`);
-            for (const ch of dnsChallenges) {
+            me.setFinalizeStep('challenge', 'loading', `Responding to ${challenges.length} ${challengeType} challenge(s)…`);
+            for (const ch of challenges) {
                 await respondToChallenge(ch.challengeUrl, keyPair, kid);
             }
             me.setFinalizeStep('challenge', 'done', 'Challenge response(s) sent');
 
-            // Step 2 — poll each authorization until valid (server is verifying the DNS record)
-            me.setFinalizeStep('authz-poll', 'loading', 'Waiting for DNS verification…');
-            for (const ch of dnsChallenges) {
+            // Step 2 — poll each authorization until valid
+            me.setFinalizeStep('authz-poll', 'loading', verifyingMsg);
+            for (const ch of challenges) {
                 let authz = await pollAuthorization(ch.authUrl, keyPair, kid);
                 let attempts = 0;
                 while (authz.status === 'pending' && attempts < 20) {

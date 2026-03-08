@@ -149,6 +149,13 @@ async function getJwkThumbprint(publicKey) {
     return makeUrlSafe(btoa(String.fromCharCode(...new Uint8Array(hash))));
 }
 
+// HTTP-01 key authorization: token + "." + JWK_Thumbprint  (NOT hashed)
+// Serve this string as a plain-text file at http://<domain>/.well-known/acme-challenge/<token>
+async function getHttpChallengeValue(token, publicKey) {
+    const thumbprint = await getJwkThumbprint(publicKey);
+    return token + '.' + thumbprint;
+}
+
 // DNS-01 challenge value: base64url( SHA-256( token + "." + JWK_Thumbprint ) )
 async function getDnsChallengeValue(token, publicKey) {
     const thumbprint = await getJwkThumbprint(publicKey);
