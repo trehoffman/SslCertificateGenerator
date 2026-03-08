@@ -209,6 +209,10 @@ const _ctx0 = v => _derTlv(0xa0, v);  // [0] IMPLICIT — CSR attributes
 const _OID_SHA256_RSA = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b];
 // OID: commonName (2.5.4.3)
 const _OID_CN = [0x55, 0x04, 0x03];
+// OID: subjectAltName (2.5.29.17)
+const _OID_SAN = [0x55, 0x1d, 0x11];
+// OID: extensionRequest (1.2.840.113549.1.9.14)
+const _OID_EXT_REQ = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x0e];
 
 async function generateCertKeyPair() {
     return await window.crypto.subtle.generateKey(
@@ -218,15 +222,23 @@ async function generateCertKeyPair() {
     );
 }
 
-// Build a PKCS#10 CSR (DER bytes) for the given domain, signed with certKeyPair
-async function generateCsr(domain, certKeyPair) {
+// Build a PKCS#10 CSR (DER bytes) for one or more domains, signed with certKeyPair.
+// CN is set to the first domain; all domains are included as Subject Alternative Names.
+async function generateCsr(domains, certKeyPair) {
+    if (typeof domains === 'string') domains = [domains];
     const spki    = new Uint8Array(await window.crypto.subtle.exportKey('spki', certKeyPair.publicKey));
-    const subject = _seq(_set(_seq(_concat(_oid(_OID_CN), _utf8(domain)))));
+    const subject = _seq(_set(_seq(_concat(_oid(_OID_CN), _utf8(domains[0])))));
+
+    // SAN extension: each domain as dNSName [2] (tag 0x82, context-specific primitive)
+    const generalNames  = _seq(_concat(...domains.map(d => _derTlv(0x82, new TextEncoder().encode(d)))));
+    const sanExt        = _seq(_concat(_oid(_OID_SAN), _derTlv(0x04, generalNames)));
+    const extReqAttr    = _seq(_concat(_oid(_OID_EXT_REQ), _set(_seq(sanExt))));
+
     const cri     = _seq(_concat(
-        _int([0x00]),               // version v1(0)
+        _int([0x00]),        // version v1(0)
         subject,
         spki,
-        _ctx0(new Uint8Array(0))   // attributes (empty)
+        _ctx0(extReqAttr)   // [0] attributes: extensionRequest with SANs
     ));
     const rawSig = new Uint8Array(await window.crypto.subtle.sign('RSASSA-PKCS1-v1_5', certKeyPair.privateKey, cri));
     const sigAlg = _seq(_concat(_oid(_OID_SHA256_RSA), _null()));
@@ -268,4 +280,10 @@ async function exportPrivateKeyPem(privateKey) {
     const pkcs8 = new Uint8Array(await window.crypto.subtle.exportKey('pkcs8', privateKey));
     const b64   = btoa(String.fromCharCode(...pkcs8));
     return '-----BEGIN PRIVATE KEY-----\n' + b64.match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----';
+}
+
+// Convert raw CSR DER bytes to a PEM string
+function exportCsrPem(csrBytes) {
+    const b64 = btoa(String.fromCharCode(...csrBytes));
+    return '-----BEGIN CERTIFICATE REQUEST-----\n' + b64.match(/.{1,64}/g).join('\n') + '\n-----END CERTIFICATE REQUEST-----';
 }

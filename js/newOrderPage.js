@@ -7,6 +7,7 @@ function newOrderPage() {
             const directory = await getDirectory();
             me.data.directory = directory;
             me.populateTermsOfService();
+            me.initDomainList();
             document.getElementById('cert-form').addEventListener('submit', function(e) {
                 e.preventDefault();
                 me.save();
@@ -15,6 +16,40 @@ function newOrderPage() {
             console.error(error);
             alert('Failed to connect to ACME server: ' + error);
         }
+    };
+
+    me.initDomainList = function() {
+        me.syncRemoveButtons();
+
+        document.getElementById('add-domain-btn').addEventListener('click', function() {
+            const list = document.getElementById('domain-list');
+            const row  = document.createElement('div');
+            row.className = 'domain-row';
+            row.innerHTML = `
+                <input type="text" name="domain[]" placeholder="example.com" autocomplete="off" />
+                <button type="button" class="remove-domain-btn" title="Remove domain">&#x2715;</button>`;
+            row.querySelector('.remove-domain-btn').addEventListener('click', function() {
+                row.remove();
+                me.syncRemoveButtons();
+            });
+            list.appendChild(row);
+            me.syncRemoveButtons();
+            row.querySelector('input').focus();
+        });
+
+        // Wire remove button on the initial row
+        document.querySelector('#domain-list .remove-domain-btn').addEventListener('click', function(e) {
+            e.currentTarget.closest('.domain-row').remove();
+            me.syncRemoveButtons();
+        });
+    };
+
+    // Hide the remove button when only one domain row remains
+    me.syncRemoveButtons = function() {
+        const rows = document.querySelectorAll('#domain-list .domain-row');
+        rows.forEach(function(row) {
+            row.querySelector('.remove-domain-btn').style.display = rows.length > 1 ? 'flex' : 'none';
+        });
     };
 
     me.populateTermsOfService = function() {
@@ -66,7 +101,10 @@ function newOrderPage() {
         try {
             const email               = document.getElementById('email').value.trim();
             const termsOfServiceAgreed = document.getElementById('tos').checked;
-            const domain              = document.getElementById('domain').value.trim();
+            const domains             = Array.from(document.querySelectorAll('#domain-list input[name="domain[]"]'))
+                                            .map(inp => inp.value.trim())
+                                            .filter(v => v.length > 0);
+            if (domains.length === 0) throw new Error('Please enter at least one domain name.');
             const identificationType  = document.querySelector('input[name="identificationType"]:checked').value;
 
             // Step 1 — create account
@@ -79,9 +117,10 @@ function newOrderPage() {
             me.setStep('account', 'done', 'Account: ' + (accountResult.location || 'registered'));
 
             // Step 2 — submit order
-            me.setStep('order', 'loading', 'Submitting certificate order…');
-            const identifiers = [{ type: identificationType, value: domain }];
+            me.setStep('order', 'loading', `Submitting order for ${domains.length} domain(s)…`);
+            const identifiers = domains.map(d => ({ type: identificationType, value: d }));
             const orderResult = await requestNewOrder(identifiers, keyPair, accountResult.location);
+            me.data.domains = domains;
             me.data.orderResult = orderResult;
             me.setStep('order', 'done', 'Order status: ' + orderResult.status);
 
@@ -234,8 +273,7 @@ function newOrderPage() {
     };
 
     me.finalize = async function() {
-        const domain      = document.getElementById('domain').value.trim();
-        const { orderResult, keyPair, accountResult } = me.data;
+        const { orderResult, keyPair, accountResult, domains } = me.data;
         const kid         = accountResult.location;
         const finalizeBtn = document.getElementById('finalize-btn');
         const stepsEl     = document.getElementById('finalize-steps');
@@ -276,7 +314,8 @@ function newOrderPage() {
             // Step 3 — generate a new key pair for the certificate (separate from the account key)
             me.setFinalizeStep('csr', 'loading', 'Generating 2048-bit RSA key pair…');
             const certKeyPair = await generateCertKeyPair();
-            const csr         = await generateCsr(domain, certKeyPair);
+            const csr         = await generateCsr(domains, certKeyPair);
+            const csrPem      = exportCsrPem(csr);
             me.data.certKeyPair = certKeyPair;
             me.setFinalizeStep('csr', 'done', 'CSR generated');
 
@@ -304,7 +343,7 @@ function newOrderPage() {
             const privateKeyPem = await exportPrivateKeyPem(certKeyPair.privateKey);
             me.setFinalizeStep('dl-cert', 'done', 'Done');
 
-            me.showCertificate(certPem, privateKeyPem);
+            me.showCertificate(certPem, privateKeyPem, csrPem);
         } catch (error) {
             console.error(error);
             me.finalizeSteps.forEach(function(s) {
@@ -320,7 +359,7 @@ function newOrderPage() {
         }
     };
 
-    me.showCertificate = function(certPem, privateKeyPem) {
+    me.showCertificate = function(certPem, privateKeyPem, csrPem) {
         const makeBlobLink = (text, filename, label) => {
             const blob = new Blob([text], { type: 'text/plain' });
             const url  = URL.createObjectURL(blob);
@@ -340,6 +379,12 @@ function newOrderPage() {
                 <p class="result-label" style="margin-top:20px;">Private Key</p>
                 <textarea class="pem-box" readonly>${privateKeyPem}</textarea>
                 ${makeBlobLink(privateKeyPem, 'private-key.pem', 'Download private-key.pem')}
+
+                <details style="margin-top:20px;">
+                    <summary style="cursor:pointer; font-size:0.85rem; color:#888; padding:8px 0;">Certificate Signing Request (CSR)</summary>
+                    <textarea class="pem-box" readonly style="margin-top:8px;">${csrPem}</textarea>
+                    ${makeBlobLink(csrPem, 'csr.pem', 'Download csr.pem')}
+                </details>
             </div>`;
 
         document.getElementById('cert-output').scrollIntoView({ behavior: 'smooth', block: 'start' });

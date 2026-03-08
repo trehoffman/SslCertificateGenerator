@@ -356,6 +356,57 @@
         }
         .download-link:hover { text-decoration: underline; }
 
+        /* Multi-domain list */
+        .domain-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .domain-row input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            color: #222;
+            background: #fafafa;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .domain-row input:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
+            background: #fff;
+        }
+        .remove-domain-btn {
+            width: 32px;
+            height: 32px;
+            flex-shrink: 0;
+            border: none;
+            background: #fdecea;
+            color: #c62828;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+        .remove-domain-btn:hover { background: #f5c6c6; }
+        #add-domain-btn {
+            font-size: 0.85rem;
+            color: #4f46e5;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 2px 0;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+        #add-domain-btn:hover { text-decoration: underline; }
+
         .back-link { font-size: 0.85rem; color: #4f46e5; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 24px; }
         .back-link:hover { text-decoration: underline; }
     </style>
@@ -386,8 +437,14 @@
                 <p class="section-heading">Certificate</p>
 
                 <div class="field">
-                    <label class="field-label" for="domain">Domain Name</label>
-                    <input type="text" id="domain" name="domain" placeholder="example.com" required />
+                    <label class="field-label">Domain Name(s)</label>
+                    <div id="domain-list">
+                        <div class="domain-row">
+                            <input type="text" name="domain[]" placeholder="example.com" autocomplete="off" />
+                            <button type="button" class="remove-domain-btn" title="Remove domain" style="display:none">&#x2715;</button>
+                        </div>
+                    </div>
+                    <button type="button" id="add-domain-btn">+ Add another domain</button>
                 </div>
 
                 <div class="field">
