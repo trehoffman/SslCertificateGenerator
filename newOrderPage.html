@@ -1,25 +1,426 @@
-<form>
-    <div>
-        <label>Email</label>
-        <input type="email" name="email" />
-    </div>
-    <div>
-        <input type="checkbox" name="termsOfServiceAgreed" required />
-        <label>Agree to <a href="https://letsencrypt.org/documents/LE-SA-v1.4-April-3-2024.pdf" target="_blank" class="termsOfService">Terms of Service</a></label>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSL Certificate Generator</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #222;
+            min-height: 100vh;
+            padding: 48px 20px;
+        }
+
+        .container { max-width: 620px; margin: 0 auto; }
+
+        h1 { font-size: 1.75rem; color: #1a1a2e; margin-bottom: 6px; }
+        .subtitle { color: #666; font-size: 0.95rem; margin-bottom: 36px; }
+
+        .card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 32px;
+            box-shadow: 0 2px 14px rgba(0,0,0,0.07);
+            margin-bottom: 20px;
+        }
+
+        .section-heading {
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #888;
+            margin-bottom: 20px;
+        }
+
+        .divider { border: none; border-top: 1px solid #f0f0f0; margin: 24px 0; }
+
+        .field { margin-bottom: 18px; }
+        .field:last-of-type { margin-bottom: 0; }
+
+        label.field-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 7px;
+        }
+
+        input[type="email"],
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            color: #222;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            background: #fafafa;
+        }
+        input[type="email"]:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
+            background: #fff;
+        }
+        input[type="email"]::placeholder,
+        input[type="text"]::placeholder { color: #bbb; }
+
+        .checkbox-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px 14px;
+            background: #fafafa;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+        .checkbox-row:has(input:checked) { border-color: #4f46e5; background: #f3f2ff; }
+        .checkbox-row input[type="checkbox"] { margin-top: 2px; width: 16px; height: 16px; cursor: pointer; accent-color: #4f46e5; flex-shrink: 0; }
+        .checkbox-row label { font-size: 0.9rem; cursor: pointer; line-height: 1.5; }
+        .checkbox-row a { color: #4f46e5; text-decoration: none; }
+        .checkbox-row a:hover { text-decoration: underline; }
+
+        .radio-group { display: flex; gap: 12px; }
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 16px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .radio-option:has(input:checked) { border-color: #4f46e5; background: #f3f2ff; color: #4f46e5; font-weight: 600; }
+        .radio-option input[type="radio"] { cursor: pointer; accent-color: #4f46e5; }
+        .radio-option label { cursor: pointer; margin: 0; }
+
+        .btn {
+            width: 100%;
+            padding: 13px;
+            margin-top: 24px;
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+            letter-spacing: 0.01em;
+        }
+        .btn:hover:not(:disabled) { background: #4338ca; }
+        .btn:active:not(:disabled) { transform: scale(0.99); }
+        .btn:disabled { background: #b0b0b0; cursor: not-allowed; }
+
+        /* Progress */
+        #status-section { display: none; }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 13px 0;
+            border-bottom: 1px solid #f4f4f4;
+        }
+        .step:last-child { border-bottom: none; }
+
+        .step-badge {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        .step-badge.idle     { background: #e8e8e8; color: #999; }
+        .step-badge.loading  { background: #eef0ff; color: #4f46e5; }
+        .step-badge.done     { background: #e8f5e9; color: #2e7d32; }
+        .step-badge.error    { background: #fdecea; color: #c62828; }
+
+        .step-info { flex: 1; }
+        .step-info strong { display: block; font-size: 0.9rem; }
+        .step-info span { font-size: 0.8rem; color: #777; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner {
+            width: 13px; height: 13px;
+            border: 2px solid #4f46e5;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.65s linear infinite;
+        }
+
+        /* Result */
+        #result-section { display: none; }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+        .status-badge.pending  { background: #fff3e0; color: #e65100; }
+        .status-badge.valid    { background: #e8f5e9; color: #2e7d32; }
+        .status-badge.invalid  { background: #fdecea; color: #c62828; }
+
+        .result-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #888;
+            margin-bottom: 8px;
+            margin-top: 18px;
+        }
+
+        .auth-list { list-style: none; }
+        .auth-list li {
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            font-size: 0.82rem;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            color: #333;
+        }
+
+        .info-box {
+            background: #f0f2ff;
+            border-left: 4px solid #4f46e5;
+            padding: 13px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.875rem;
+            color: #333;
+            margin-top: 18px;
+            line-height: 1.6;
+        }
+        .info-box strong { display: block; color: #4f46e5; margin-bottom: 5px; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+        .info-box code { font-family: 'Courier New', monospace; background: #e0e3ff; padding: 1px 5px; border-radius: 4px; font-size: 0.82rem; word-break: break-all; }
+
+        .error-box {
+            background: #fdecea;
+            border-left: 4px solid #c62828;
+            padding: 13px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.9rem;
+            color: #7f1d1d;
+        }
+        .error-box strong { display: block; margin-bottom: 4px; }
+
+        details { margin-top: 18px; }
+        summary {
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: #888;
+            user-select: none;
+            padding: 8px 0;
+        }
+        summary:hover { color: #444; }
+        pre {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            color: #333;
+            margin-top: 10px;
+            line-height: 1.6;
+        }
+
+        .dns-record {
+            border: 1.5px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .dns-record-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .dns-tag {
+            background: #eef0ff;
+            color: #4f46e5;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .dns-record-name {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1a1a2e;
+            word-break: break-all;
+        }
+        .dns-value-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f8f9fa;
+            border-radius: 7px;
+            padding: 10px 12px;
+        }
+        .dns-value {
+            flex: 1;
+            font-family: 'Courier New', monospace;
+            font-size: 0.82rem;
+            color: #333;
+            word-break: break-all;
+        }
+        .copy-btn {
+            padding: 6px 14px;
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background 0.15s;
+        }
+        .copy-btn:hover { background: #4338ca; }
+        .copy-btn.copied { background: #2e7d32; }
+
+        /* Finalize button */
+        .btn-finalize {
+            display: none;
+            width: 100%;
+            padding: 13px;
+            margin-top: 20px;
+            background: #16a34a;
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-finalize:hover:not(:disabled) { background: #15803d; }
+        .btn-finalize:disabled { background: #b0b0b0; cursor: not-allowed; }
+
+        /* Certificate output */
+        .cert-warning {
+            background: #fff8e1;
+            border-left: 4px solid #f59e0b;
+            padding: 12px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #78350f;
+        }
+        .pem-box {
+            width: 100%;
+            height: 140px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.78rem;
+            padding: 10px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            resize: vertical;
+            background: #f8f9fa;
+            color: #333;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .download-link {
+            display: inline-block;
+            font-size: 0.85rem;
+            color: #4f46e5;
+            text-decoration: none;
+            margin-bottom: 4px;
+        }
+        .download-link:hover { text-decoration: underline; }
+
+        .back-link { font-size: 0.85rem; color: #4f46e5; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 24px; }
+        .back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-link">&#8592; Back</a>
+        <h1>SSL Certificate Generator</h1>
+        <p class="subtitle">Generate a free SSL/TLS certificate via Let's Encrypt's ACME protocol.</p>
+
+        <div class="card" id="form-section">
+            <form id="cert-form" novalidate>
+                <p class="section-heading">Account</p>
+
+                <div class="field">
+                    <label class="field-label" for="email">Email Address <span style="font-weight:400;color:#aaa">(optional)</span></label>
+                    <input type="email" id="email" name="email" placeholder="you@example.com" />
+                </div>
+
+                <div class="field">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="tos" name="termsOfServiceAgreed" required />
+                        <label for="tos">I agree to the <a href="https://letsencrypt.org/documents/LE-SA-v1.4-April-3-2024.pdf" target="_blank" class="termsOfService">Let's Encrypt Terms of Service</a></label>
+                    </div>
+                </div>
+
+                <hr class="divider" />
+                <p class="section-heading">Certificate</p>
+
+                <div class="field">
+                    <label class="field-label" for="domain">Domain Name</label>
+                    <input type="text" id="domain" name="domain" placeholder="example.com" required />
+                </div>
+
+                <div class="field">
+                    <label class="field-label">Identifier Type</label>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="type-dns" name="identificationType" value="dns" checked />
+                            <label for="type-dns">DNS</label>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn" id="submit-btn">Generate Certificate</button>
+            </form>
+        </div>
+
+        <div class="card" id="status-section">
+            <p class="section-heading">Progress</p>
+            <div id="steps-container"></div>
+        </div>
+
+        <div class="card" id="result-section">
+            <p class="section-heading">Result</p>
+            <div id="result-content"></div>
+
+            <button class="btn-finalize" id="finalize-btn">Finalize Order &rarr; Get Certificate</button>
+
+            <div id="finalize-steps" style="display:none; margin-top:20px; border-top:1px solid #f0f0f0; padding-top:16px;"></div>
+            <div id="cert-output"></div>
+        </div>
     </div>
 
-    <div>
-        <label>Domain</label>
-        <input name="domain" required />
-    </div>
-    <div>
-        <label>Identification Type</label>
-        <input type="radio" name="identification type" value="dns" required checked /> DNS
-    </div>
-
-    <div>
-        <button>Submit</button>
-    </div>
-</form>
-<script src="js/acme.js"></script>
-<script src="js/newOrderPage.js"></script>
+    <script src="js/acme.js"></script>
+    <script src="js/newOrderPage.js"></script>
+</body>
+</html>

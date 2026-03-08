@@ -1,6 +1,54 @@
-<ul>
-    <li>
-        <a href="newAccountPage.html">newAccount</a>
-        <a href="newOrderPage.html">newOrder</a>
-    </li>
-</ul>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSL Certificate Generator</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+        .container { max-width: 480px; width: 100%; text-align: center; }
+        h1 { font-size: 2rem; color: #1a1a2e; margin-bottom: 10px; }
+        p { color: #666; font-size: 0.95rem; margin-bottom: 40px; line-height: 1.6; }
+        .card-link {
+            display: block;
+            background: #fff;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 24px 28px;
+            text-decoration: none;
+            color: #222;
+            margin-bottom: 14px;
+            text-align: left;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .card-link:hover { border-color: #4f46e5; box-shadow: 0 4px 16px rgba(79,70,229,0.1); }
+        .card-link strong { display: block; font-size: 1rem; color: #1a1a2e; margin-bottom: 4px; }
+        .card-link span { font-size: 0.875rem; color: #777; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SSL Certificate Generator</h1>
+        <p>Generate free SSL/TLS certificates using the Let's Encrypt ACME protocol.</p>
+
+        <a href="newOrderPage.html" class="card-link">
+            <strong>Generate SSL Certificate</strong>
+            <span>Create an account and submit a certificate order for your domain.</span>
+        </a>
+
+        <a href="newAccount.html" class="card-link">
+            <strong>Create Account Only</strong>
+            <span>Register a new ACME account without placing a certificate order.</span>
+        </a>
+    </div>
+</body>
+</html>
