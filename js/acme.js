@@ -10,11 +10,9 @@ const ACTIONS = {
   }
 
 async function getDirectory() {
-    console.log('getDirectory');
     const url = baseUrl + '/directory';
     let response = await fetch(url);
     let result = await response.json();
-    console.log('result', result);
     return result;
 }
 
@@ -37,7 +35,6 @@ async function generateKeyPair() {
         true,
         ["sign", "verify"],
       );
-      console.log('keyPair', keyPair);
      return keyPair;
 }
 
@@ -112,7 +109,6 @@ async function request(action, payload, keyPair, kid) {
     const nonceUrl = directory[ACTIONS.newNonce];
     const nonce = await getNonce(nonceUrl);
     const result = await signedRequest(actionUrl, payload, nonce, keyPair, kid);
-    console.log('result', result);
     if (result.status !== 'valid' && result.status !== 'pending') throw result.detail;
     return result;
 }
@@ -160,7 +156,6 @@ async function getHttpChallengeValue(token, publicKey) {
 async function getDnsChallengeValue(token, publicKey) {
     const thumbprint = await getJwkThumbprint(publicKey);
     const keyAuthorization = token + '.' + thumbprint;
-    console.log('keyAuthorization', keyAuthorization);
     const hash = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyAuthorization));
     return makeUrlSafe(btoa(String.fromCharCode(...new Uint8Array(hash))));
 }
