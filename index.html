@@ -26,6 +26,7 @@
             padding: 32px;
             box-shadow: 0 2px 14px rgba(0,0,0,0.07);
             margin-bottom: 20px;
+            margin-top: 20px;
         }
 
         .section-heading {
@@ -407,14 +408,14 @@
         }
         #add-domain-btn:hover { text-decoration: underline; }
 
-        .back-link { font-size: 0.85rem; color: #4f46e5; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 24px; }
+        .back-link { color: #4f46e5; text-decoration: none; }
         .back-link:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>SSL Certificate Generator</h1>
-        <p class="subtitle">Generate free SSL/TLS certificates via <a href="https://letsencrypt.org/" class="back-link">Let's Encrypt's</a> ACME protocol.</p>
+        <p class="subtitle">Free SSL/TLS certificates via <a href="https://letsencrypt.org/" class="back-link">Let's Encrypt's</a> ACME protocol.</p>
 
         <div class="card" id="form-section">
             <form id="cert-form" novalidate>
@@ -428,7 +429,7 @@
                 <div class="field">
                     <div class="checkbox-row">
                         <input type="checkbox" id="tos" name="termsOfServiceAgreed" required />
-                        <label for="tos">I agree to the <a href="https://letsencrypt.org/documents/LE-SA-v1.4-April-3-2024.pdf" target="_blank" class="termsOfService">Let's Encrypt Terms of Service</a></label>
+                        <label for="tos">I agree to the <a href="https://letsencrypt.org/documents/LE-SA-v1.6-August-18-2025.pdf" target="_blank" class="termsOfService">Terms of Service</a></label>
                     </div>
                 </div>
 
