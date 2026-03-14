@@ -19,7 +19,7 @@
         .container { max-width: 620px; margin: 0 auto; }
 
         h1 { font-size: 1.5rem; color: #1a1a2e; }
-        .subtitle { color: #666; font-size: 0.95rem; }
+        .subtitle { color: #666; font-size: 0.85rem; }
 
         .card {
             background: #fff;
@@ -27,6 +27,7 @@
             padding: 32px;
             box-shadow: 0 2px 14px rgba(0,0,0,0.07);
             margin-bottom: 20px;
+            margin-top: 20px;
         }
 
         .section-heading {
@@ -408,13 +409,23 @@
         }
         #add-domain-btn:hover { text-decoration: underline; }
 
+        .back-link { color: #4f46e5; text-decoration: none; }
         .back-link:hover { text-decoration: underline; }
+
+        footer {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #aaa;
+            padding: 24px 0 16px;
+        }
+        footer a { color: #aaa; text-decoration: none; }
+        footer a:hover { text-decoration: underline; color: #888; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>SSL Certificate Generator</h1>
-        <p class="subtitle">Free SSL/TLS certificates via <a href="https://letsencrypt.org/" style="color: #4f46e5; text-decoration: none;">Let's Encrypt's</a> ACME protocol.</p>
+        <p class="subtitle">Free SSL/TLS certificates via <a href="https://letsencrypt.org/" class="back-link">Let's Encrypt's</a> ACME protocol.</p>
 
         <div class="card" id="form-section">
             <form id="cert-form" novalidate>
@@ -428,11 +439,10 @@
                 <div class="field">
                     <div class="checkbox-row">
                         <input type="checkbox" id="tos" name="termsOfServiceAgreed" required />
-                        <label for="tos">I agree to the <a href="https://letsencrypt.org/documents/LE-SA-v1.4-April-3-2024.pdf" target="_blank" class="termsOfService">Let's Encrypt Terms of Service</a></label>
+                        <label for="tos">I agree to the <a href="https://letsencrypt.org/documents/LE-SA-v1.6-August-18-2025.pdf" target="_blank" class="termsOfService">Terms of Service</a></label>
                     </div>
                 </div>
 
-                <hr class="divider" />
                 <p class="section-heading">Certificate</p>
 
                 <div class="field">
@@ -482,5 +492,11 @@
 
     <script src="js/acme.js"></script>
     <script src="js/sslcertificategenerator.js"></script>
+
+    <footer>
+        &copy; <span id="footer-year"></span> TreHoffman Technologies Inc. &mdash;
+        <a href="mailto:trehoffmantechnologies+sslcertificategenerator@gmail.com">Contact</a>
+    </footer>
+    <script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>
 </body>
 </html>
