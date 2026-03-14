@@ -410,6 +410,15 @@
 
         .back-link { color: #4f46e5; text-decoration: none; }
         .back-link:hover { text-decoration: underline; }
+
+        footer {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #aaa;
+            padding: 24px 0 16px;
+        }
+        footer a { color: #aaa; text-decoration: none; }
+        footer a:hover { text-decoration: underline; color: #888; }
     </style>
 </head>
 <body>
@@ -433,7 +442,6 @@
                     </div>
                 </div>
 
-                <hr class="divider" />
                 <p class="section-heading">Certificate</p>
 
                 <div class="field">
@@ -483,5 +491,11 @@
 
     <script src="js/acme.js"></script>
     <script src="js/sslcertificategenerator.js"></script>
+
+    <footer>
+        &copy; <span id="footer-year"></span> TreHoffman Technologies Inc. &mdash;
+        <a href="mailto:trehoffmantechnologies+sslcertificategenerator@gmail.com">Contact</a>
+    </footer>
+    <script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>
 </body>
 </html>
