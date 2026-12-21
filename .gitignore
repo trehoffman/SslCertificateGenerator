@@ -1,0 +1,4 @@
+# Certificates and keys generated while testing
+*.pem
+*.key
+*.crt
